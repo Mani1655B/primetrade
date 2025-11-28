@@ -1,0 +1,9 @@
+fastapi==0.95.2
+uvicorn[standard]==0.22.0
+sqlmodel==0.0.8
+passlib[bcrypt]==1.7.4
+python-jose==3.3.0
+psycopg2-binary
+python-dotenv==1.0.0
+pydantic[email]
+python-multipart

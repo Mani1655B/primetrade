@@ -1,0 +1,43 @@
+version: '3.8'
+services:
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: primetrade
+      POSTGRES_PASSWORD: primetrade
+      POSTGRES_DB: primetrade
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5434:5432"
+
+  backend:
+    build:
+      context: .
+      dockerfile: ./backend/Dockerfile
+    environment:
+      # Use psycopg2 driver with container host 'db'
+      DATABASE_URL: postgresql+psycopg2://primetrade:primetrade@db:5432/primetrade
+      SECRET_KEY: ${SECRET_KEY:-replace-this-secret}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-10080}
+    ports:
+      - "8080:8080"
+    depends_on:
+      - db
+    restart: unless-stopped
+
+  # Optional: lightweight frontend preview server (Vite preview)
+  # Uncomment to serve the React app on port 5173 in Docker
+  frontend:
+    image: node:20-alpine
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+    command: sh -c "npm install && npm run build && npm run preview -- --host 0.0.0.0"
+    ports:
+      - "5173:4173"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:

@@ -1,0 +1,168 @@
+{
+  "info": {
+    "name": "Primetrade API",
+    "description": "Collection documenting authentication, user profile, and task CRUD for Primetrade. Use the Login request to automatically capture a token.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {"exec": ["// Collection-level pre-request script (optional)"]}
+    },
+    {
+      "listen": "test",
+      "script": {"exec": ["// Collection-level tests (optional)"]}
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "description": "Registration of new users and obtaining JWT access tokens.",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "description": "Registers a new user. Returns user profile without password.",
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "url": { "raw": "{{baseUrl}}/api/v1/auth/register", "host": ["{{baseUrl}}"], "path": ["api","v1","auth","register"] },
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"Password123!\",\n  \"full_name\": \"Demo User\"\n}" }
+          },
+          "response": [
+            {
+              "name": "201 Created (Example)",
+              "originalRequest": {"method": "POST","url": {"raw": "{{baseUrl}}/api/v1/auth/register"}},
+              "status": "Created",
+              "code": 201,
+              "body": "{\n  \"id\": 1,\n  \"email\": \"user@example.com\",\n  \"full_name\": \"Demo User\",\n  \"is_admin\": false\n}"
+            },
+            {
+              "name": "400 Email Exists",
+              "status": "Bad Request",
+              "code": 400,
+              "body": "{\n  \"detail\": \"Email already registered\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Login (Token)",
+          "request": {
+            "description": "Exchanges username/password for a JWT access token.",
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/x-www-form-urlencoded" } ],
+            "url": { "raw": "{{baseUrl}}/api/v1/auth/token", "host": ["{{baseUrl}}"], "path": ["api","v1","auth","token"] },
+            "body": { "mode": "urlencoded", "urlencoded": [ {"key": "username","value": "user@example.com"}, {"key": "password","value": "Password123!"} ] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Capture access_token and store in collection variable 'token'",
+                  "let json; try { json = pm.response.json(); } catch(e) {}",
+                  "if (json && json.access_token) { pm.collectionVariables.set('token', json.access_token); pm.test('Token captured', ()=> pm.expect(json.access_token).to.be.ok); } else { pm.test('Token missing', ()=> pm.expect.fail('No access_token in response')); }"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {"name": "200 OK (Example)", "status": "OK", "code": 200, "body": "{\n  \"access_token\": \"<JWT>\",\n  \"token_type\": \"bearer\"\n}"},
+            {"name": "401 Bad Credentials", "status": "Unauthorized", "code": 401, "body": "{\n  \"detail\": \"Incorrect username or password\"\n}"}
+          ]
+        },
+        {
+          "name": "Me",
+          "request": {
+            "description": "Returns current authenticated user's profile.",
+            "method": "GET",
+            "header": [ { "key": "Authorization", "value": "Bearer {{token}}" } ],
+            "url": { "raw": "{{baseUrl}}/api/v1/users/me", "host": ["{{baseUrl}}"], "path": ["api","v1","users","me"] }
+          },
+          "response": [
+            {"name": "200 OK (Example)", "status": "OK", "code": 200, "body": "{\n  \"id\": 1,\n  \"email\": \"user@example.com\",\n  \"full_name\": \"Demo User\",\n  \"is_admin\": false\n}"},
+            {"name": "401 Missing Token", "status": "Unauthorized", "code": 401, "body": "{\n  \"detail\": \"Not authenticated\"\n}"}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Tasks",
+      "description": "CRUD operations on tasks. Non-admin users see only their tasks.",
+      "item": [
+        {
+          "name": "Create Task",
+          "request": {
+            "description": "Creates a task owned by the authenticated user.",
+            "method": "POST",
+            "header": [ {"key": "Authorization", "value": "Bearer {{token}}"}, {"key": "Content-Type", "value": "application/json"} ],
+            "url": { "raw": "{{baseUrl}}/api/v1/tasks", "host": ["{{baseUrl}}"], "path": ["api","v1","tasks"] },
+            "body": { "mode": "raw", "raw": "{\n  \"title\": \"Sample Task\",\n  \"description\": \"Do something\"\n}" }
+          },
+          "response": [ {"name": "200 OK (Example)", "status": "OK", "code": 200, "body": "{\n  \"id\": 1,\n  \"title\": \"Sample Task\",\n  \"description\": \"Do something\",\n  \"owner_id\": 1\n}"} ]
+        },
+        {
+          "name": "List My Tasks",
+          "request": {
+            "description": "Lists tasks for current user (or all if admin).",
+            "method": "GET",
+            "header": [ {"key": "Authorization", "value": "Bearer {{token}}"} ],
+            "url": { "raw": "{{baseUrl}}/api/v1/tasks", "host": ["{{baseUrl}}"], "path": ["api","v1","tasks"] }
+          },
+          "response": [ {"name": "200 OK (Example)", "status": "OK", "code": 200, "body": "[{\n  \"id\": 1,\n  \"title\": \"Sample Task\",\n  \"description\": \"Do something\",\n  \"owner_id\": 1\n}]"} ]
+        },
+        {
+          "name": "Get Task",
+          "request": {
+            "description": "Gets one task by id (must own or be admin).",
+            "method": "GET",
+            "header": [ {"key": "Authorization", "value": "Bearer {{token}}"} ],
+            "url": { "raw": "{{baseUrl}}/api/v1/tasks/{{taskId}}", "host": ["{{baseUrl}}"], "path": ["api","v1","tasks","{{taskId}}"] }
+          },
+          "response": [ {"name": "200 OK (Example)", "status": "OK", "code": 200, "body": "{\n  \"id\": 1,\n  \"title\": \"Sample Task\",\n  \"description\": \"Do something\",\n  \"owner_id\": 1\n}"} ]
+        },
+        {
+          "name": "Update Task",
+          "request": {
+            "description": "Updates title/description of a task.",
+            "method": "PUT",
+            "header": [ {"key": "Authorization", "value": "Bearer {{token}}"}, {"key": "Content-Type", "value": "application/json"} ],
+            "url": { "raw": "{{baseUrl}}/api/v1/tasks/{{taskId}}", "host": ["{{baseUrl}}"], "path": ["api","v1","tasks","{{taskId}}"] },
+            "body": { "mode": "raw", "raw": "{\n  \"title\": \"Updated Title\",\n  \"description\": \"Updated desc\"\n}" }
+          },
+          "response": [ {"name": "200 OK (Example)", "status": "OK", "code": 200, "body": "{\n  \"id\": 1,\n  \"title\": \"Updated Title\",\n  \"description\": \"Updated desc\",\n  \"owner_id\": 1\n}"} ]
+        },
+        {
+          "name": "Delete Task",
+          "request": {
+            "description": "Deletes a task (must own or admin).",
+            "method": "DELETE",
+            "header": [ {"key": "Authorization", "value": "Bearer {{token}}"} ],
+            "url": { "raw": "{{baseUrl}}/api/v1/tasks/{{taskId}}", "host": ["{{baseUrl}}"], "path": ["api","v1","tasks","{{taskId}}"] }
+          },
+          "response": [ {"name": "200 OK (Example)", "status": "OK", "code": 200, "body": "{\n  \"id\": 1,\n  \"title\": \"Updated Title\",\n  \"description\": \"Updated desc\",\n  \"owner_id\": 1\n}"} ]
+        }
+      ]
+    },
+    {
+      "name": "Admin (Optional)",
+      "description": "Admin-only endpoints.",
+      "item": [
+        {
+          "name": "List All Tasks",
+          "request": {
+            "description": "Lists every task in system (admin only).",
+            "method": "GET",
+            "header": [ {"key": "Authorization", "value": "Bearer {{token}}"} ],
+            "url": { "raw": "{{baseUrl}}/api/v1/admin/tasks", "host": ["{{baseUrl}}"], "path": ["api","v1","admin","tasks"] }
+          },
+          "response": [ {"name": "200 OK (Example)", "status": "OK", "code": 200, "body": "[{\n  \"id\": 1,\n  \"title\": \"Sample Task\",\n  \"description\": \"Do something\",\n  \"owner_id\": 1\n}]"} ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "token", "value": "" },
+    { "key": "taskId", "value": "1" }
+  ]
+}
